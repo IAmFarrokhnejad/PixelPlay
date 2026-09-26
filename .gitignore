@@ -1,0 +1,39 @@
+# --- Env files ---
+.env
+.env*.local
+!.env.example
+
+# --- Go ---
+*.exe
+*.test
+*.out
+bin/
+vendor/
+
+# --- Node / Next.js ---
+node_modules/
+.pnp
+.pnp.js
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+.next/
+out/
+build/
+dist/
+coverage/
+.vercel/
+.turbo/
+.eslintcache
+*.tsbuildinfo
+
+next-env.d.ts
+
+# --- IDE / OS ---
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,9 +1,9 @@
 package main
 
 import (
-	"fmt"
-
 	"github.com/gin-gonic/gin"
+
+	controller "github.com/iamfarrokhnejad/PixelPlay/backend/PixelPlayServer/controllers"
 )
 
 func main() {
@@ -12,7 +12,9 @@ func main() {
 		c.String(200, "Hello, PixelPlay")
 	})
 
+	router.GET("/movies", controller.GetMovies())
+
 	if err := router.Run(":8080"); err != nil {
-		fmt.Println("Failed to start server.", err)
+
 	}
 }

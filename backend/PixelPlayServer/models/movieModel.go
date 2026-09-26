@@ -1,4 +1,4 @@
-package model
+package models
 
 import (
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -11,14 +11,14 @@ type Genre struct {
 
 type Ranking struct {
 	RankingValue int    `bson:"ranking_value" json:"ranking_value" validate:"required"`
-	RankingName  string `bson:"ranking_name" json:"rankking_name" validate:"required"`
+	RankingName  string `bson:"ranking_name" json:"ranking_name" validate:"required"`
 }
 
 type Movie struct {
-	ID          bson.ObjectID `bson:"_id" json:"_id"`
+	ID          bson.ObjectID `bson:"_id,omitempty" json:"_id"`
 	ImdbID      string        `bson:"imdb_id" json:"imdb_id" validate:"required"`
 	Title       string        `bson:"title" json:"title" validate:"required,min=1,max=240"`
-	PosterPath  string        `bson:"poster_path" json:"poster_path" validate:"requried,url"`
+	PosterPath  string        `bson:"poster_path" json:"poster_path" validate:"required,url"`
 	YoutubeID   string        `bson:"youtube_id" json:"youtube_id" validate:"required"`
 	Genre       []Genre       `bson:"genre" json:"genre" validate:"required,dive"`
 	AdminReview string        `bson:"admin_review" json:"admin_review" validate:"required"`
