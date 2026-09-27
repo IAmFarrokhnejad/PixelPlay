@@ -2,11 +2,16 @@ package controllers
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
+	"github.com/ZaguanLabs/groq-go/groq"
+	"github.com/ZaguanLabs/groq-go/groq/option"
+	"github.com/ZaguanLabs/groq-go/groq/types"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 	"github.com/iamfarrokhnejad/PixelPlay/backend/PixelPlayServer/database"
@@ -116,6 +121,41 @@ func AdminReviewUpdate() gin.HandlerFunc {
 			c.JSON(http.StatusBadRequest, gin.H{"Error: ": "Invalid request body!"})
 			return
 		}
+		sentiment, rankVal, err := GetReviewRanking(req.AdminReview)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Error fetching review ranking!"})
+			return
+		}
+
+		filter := bson.M{"imdb_id": movieId}
+		update := bson.M{
+			"$set": bson.M{
+				"admin_review": req.AdminReview,
+				"ranking": bson.M{
+					"ranking_value": rankVal,
+					"ranking_name":  sentiment,
+				},
+			},
+		}
+
+		var ctx, cancel = context.WithTimeout(context.Background(), 100*time.Second)
+		defer cancel()
+
+		result, err := movieCollection.UpdateOne(ctx, filter, update)
+
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"Error: ": "Error updating the movie!"})
+			return
+		}
+
+		if result.MatchedCount == 0 {
+			c.JSON(http.StatusNotFound, gin.H{"Error: ": "Movie not found!"})
+			return
+		}
+		resp.RankingName = sentiment
+		resp.AdminReview = req.AdminReview
+
+		c.JSON(http.StatusOK, resp)
 	}
 }
 
@@ -137,6 +177,55 @@ func GetReviewRanking(admin string) (string, int, error) {
 	if err != nil {
 		log.Println("ENV not found!")
 	}
+
+	LLMApiKey := os.Getenv("GROQ_API_KEY")
+	if LLMApiKey == "" {
+		return "", 0, errors.New("Failed to read the LLM API key...")
+	}
+
+	promptTemplate := os.Getenv("BASE_PROMPT_TEMPLATE")
+	if promptTemplate == "" {
+		return "", 0, errors.New("Failed to read the base prompt template...")
+	}
+
+	client, err := groq.NewClient(groq.WithAPIKey(LLMApiKey))
+	if err != nil {
+		return "", 0, err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	prompt := strings.ReplaceAll(promptTemplate, "{rankings}", sentimentDelimited) + admin
+
+	resp, err := client.Chat.Create(ctx, &types.CreateChatCompletionRequest{
+		Model: string(types.ModelLlama31_8BInstant),
+		Messages: []types.ChatCompletionMessageParam{
+			{
+				Role:    types.RoleUser,
+				Content: prompt,
+			},
+		},
+		Temperature: option.Ptr(option.Some(0.0)),
+	})
+
+	if err != nil {
+		return "", 0, err
+	}
+
+	if len(resp.Choices) == 0 {
+		return "", 0, errors.New("No response received from the LLM...")
+	}
+
+	rankingName := strings.TrimSpace(resp.Choices[0].Message.Content)
+
+	for _, ranking := range rankings {
+		if strings.EqualFold(ranking.RankingName, rankingName) {
+			return ranking.RankingName, ranking.RankingValue, nil
+		}
+	}
+
+	return "", 0, errors.New("LLM returned an unrecognized ranking...")
 }
 
 func GetRankings() ([]models.Ranking, error) {
