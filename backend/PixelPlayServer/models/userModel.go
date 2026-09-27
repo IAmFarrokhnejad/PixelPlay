@@ -18,5 +18,5 @@ type User struct {
 	UpdatedAt      time.Time     `josn:"updated_at" bson:"updated_at"`
 	Token          string        `josn:"token" bson:"token"`
 	RefreshToken   string        `josn:"refresh_token" bson:"refresh_token"`
-	FavoriteGenres []Genre       `josn:"favorite_genres" bson:"favorite_genres" validate:"required,dive"`
+	FavoriteGenres []Genre       `json:"favorite_genres" bson:"favorite_genres" validate:"required,dive"`
 }
