@@ -123,3 +123,18 @@ func ValidateToken(tokenString string) (*SignedDetails, error) {
 	return claims, nil
 
 }
+
+func GetUserIdFromContext(c *gin.Context) (string, error) {
+	userId, exists := c.Get("user_id")
+
+	if !exists {
+		return "", errors.New("No user ID in this context...")
+	}
+	id, ok := userId.(string)
+
+	if !ok {
+		return "", errors.New("Failed to retreive user ID!")
+	}
+
+	return id, nil
+}
