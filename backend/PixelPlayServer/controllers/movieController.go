@@ -263,6 +263,11 @@ func GetRecommendedMoveis() gin.HandlerFunc {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
+
+		if len(favoriteGenres) == 0 {
+			c.JSON(http.StatusOK, []models.Movie{})
+			return
+		}
 		err = godotenv.Load(".env")
 		if err != nil {
 			log.Println("Warning: ENV not found!")
@@ -305,41 +310,29 @@ func GetRecommendedMoveis() gin.HandlerFunc {
 }
 
 func GetUsersFavoriteGenres(userId string) ([]string, error) {
-	var ctx, cancel = context.WithTimeout(context.Background(), 100*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Second)
 	defer cancel()
 
-	filter := bson.M{"user_id": userId}
-	projection := bson.M{
-		"favorite_genres.genre_name": 1,
-		"_id":                        0,
+	var user struct {
+		FavoriteGenres []models.Genre `bson:"favorite_genres"`
 	}
 
-	opts := options.FindOne().SetProjection(projection)
-	var result bson.M
-	err := userCollection.FindOne(ctx, filter, opts).Decode(&result)
+	opts := options.FindOne().SetProjection(bson.M{
+		"favorite_genres": 1,
+		"_id":             0,
+	})
+
+	err := userCollection.FindOne(ctx, bson.M{"user_id": userId}, opts).Decode(&user)
 	if err != nil {
-		if err == mongo.ErrNoDocuments {
+		if errors.Is(err, mongo.ErrNoDocuments) {
 			return []string{}, nil
 		}
+		return nil, err // don't swallow other errors
 	}
 
-	favGenresArray, ok := result["favorite_genres"].(bson.A)
-	if !ok {
-		return []string{}, errors.New("Unable to retreive favotire genres for user...")
-	}
-
-	var genreNames []string
-
-	for _, item := range favGenresArray {
-		if genreMap, ok := item.(bson.D); ok {
-			for _, elem := range genreMap {
-				if elem.Key == "genre_name" {
-					if name, ok := elem.Value.(string); ok {
-						genreNames = append(genreNames, name)
-					}
-				}
-			}
-		}
+	genreNames := make([]string, 0, len(user.FavoriteGenres))
+	for _, g := range user.FavoriteGenres {
+		genreNames = append(genreNames, g.GenreName)
 	}
 
 	return genreNames, nil
