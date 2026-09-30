@@ -106,8 +106,17 @@ func AddMovie() gin.HandlerFunc {
 
 func AdminReviewUpdate() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		movieId := c.Param("imdb_id")
+		role, err := utils.GetRoleFromContext(c)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"Error: ": "Role not found in the context!"})
+			return
+		}
+		if role != "ADMIN" {
+			c.JSON(http.StatusBadRequest, gin.H{"Error: ": "Invalid user role!"})
+			return
+		}
 
+		movieId := c.Param("imdb_id")
 		if movieId == "" {
 			c.JSON(http.StatusBadRequest, gin.H{"Error: ": "Movie ID required!"})
 			return
