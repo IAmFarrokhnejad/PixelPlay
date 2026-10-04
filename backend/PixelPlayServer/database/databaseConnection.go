@@ -11,16 +11,17 @@ import (
 )
 
 func Connect() *mongo.Client {
+
 	err := godotenv.Load(".env")
 
 	if err != nil {
-		log.Println("Warninig: .env Not Found!")
+		log.Println("Warning: unable to fund .env file")
 	}
 
 	MongoDb := os.Getenv("MONGODB_URI")
 
 	if MongoDb == "" {
-		log.Fatal("MONGODB URI Not Set!")
+		log.Fatal("MONGODB_URI not set!")
 	}
 
 	fmt.Println("MongoDB URI: ", MongoDb)
@@ -32,26 +33,28 @@ func Connect() *mongo.Client {
 	if err != nil {
 		return nil
 	}
+
 	return client
 }
 
-var Client *mongo.Client = Connect()
+//var Client *mongo.Client = DBInstance()
 
-func OpenCollection(CollectionName string) *mongo.Collection {
+func OpenCollection(collectionName string, client *mongo.Client) *mongo.Collection {
+
 	err := godotenv.Load(".env")
 	if err != nil {
-		log.Println("Warning: Unable to fund .env...")
+		log.Println("Warning: unable to find .env file")
 	}
 
 	databaseName := os.Getenv("DATABASE_NAME")
 
 	fmt.Println("DATABASE_NAME: ", databaseName)
 
-	collection := Client.Database(databaseName).Collection(CollectionName)
+	collection := client.Database(databaseName).Collection(collectionName)
 
 	if collection == nil {
 		return nil
 	}
-
 	return collection
+
 }

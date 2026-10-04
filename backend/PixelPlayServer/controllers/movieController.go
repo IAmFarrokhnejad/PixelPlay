@@ -24,12 +24,10 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-var movieCollection *mongo.Collection = database.OpenCollection("movies")
-var rankingCollection *mongo.Collection = database.OpenCollection("rankings")
-
 var validate = validator.New()
 
-func GetMovies() gin.HandlerFunc {
+func GetMovies(client *mongo.Client) gin.HandlerFunc {
+	movieCollection := database.OpenCollection("movies", client)
 
 	return func(c *gin.Context) {
 		ctx, cancel := context.WithTimeout(context.Background(), 100*time.Second) //regardless of what happens in function, query will timeout and clear any remaining resource
@@ -53,7 +51,8 @@ func GetMovies() gin.HandlerFunc {
 	}
 }
 
-func GetMovie() gin.HandlerFunc {
+func GetMovie(client *mongo.Client) gin.HandlerFunc {
+	movieCollection := database.OpenCollection("movies", client)
 	return func(c *gin.Context) {
 		ctx, cancel := context.WithTimeout(context.Background(), 100*time.Second) //  Creates a context that automatically cancels after timeout
 		defer cancel()                                                            // delays the execution of cancel until that function(cancel()) returns => context gets cleaned up and resources are freed even if an error causes the function to exit early.
@@ -77,7 +76,8 @@ func GetMovie() gin.HandlerFunc {
 	}
 }
 
-func AddMovie() gin.HandlerFunc {
+func AddMovie(client *mongo.Client) gin.HandlerFunc {
+	movieCollection := database.OpenCollection("movies", client)
 	return func(c *gin.Context) {
 		ctx, cancel := context.WithTimeout(context.Background(), 100*time.Second)
 		defer cancel()
@@ -104,7 +104,8 @@ func AddMovie() gin.HandlerFunc {
 	}
 }
 
-func AdminReviewUpdate() gin.HandlerFunc {
+func AdminReviewUpdate(client *mongo.Client) gin.HandlerFunc {
+	movieCollection := database.OpenCollection("movies", client)
 	return func(c *gin.Context) {
 		role, err := utils.GetRoleFromContext(c)
 		if err != nil {
@@ -133,7 +134,7 @@ func AdminReviewUpdate() gin.HandlerFunc {
 			c.JSON(http.StatusBadRequest, gin.H{"Error: ": "Invalid request body!"})
 			return
 		}
-		sentiment, rankVal, err := GetReviewRanking(req.AdminReview)
+		sentiment, rankVal, err := GetReviewRanking(req.AdminReview, client)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Error fetching review ranking!"})
 			return
@@ -171,8 +172,8 @@ func AdminReviewUpdate() gin.HandlerFunc {
 	}
 }
 
-func GetReviewRanking(admin string) (string, int, error) {
-	rankings, err := GetRankings()
+func GetReviewRanking(admin string, dbClient *mongo.Client) (string, int, error) {
+	rankings, err := GetRankings(dbClient)
 	if err != nil {
 		return "", 0, err
 	}
@@ -240,7 +241,8 @@ func GetReviewRanking(admin string) (string, int, error) {
 	return "", 0, errors.New("LLM returned an unrecognized ranking...")
 }
 
-func GetRankings() ([]models.Ranking, error) {
+func GetRankings(client *mongo.Client) ([]models.Ranking, error) {
+	rankingCollection := database.OpenCollection("rankings", client)
 	var rankings []models.Ranking
 
 	var ctx, cancel = context.WithTimeout(context.Background(), 100*time.Second)
@@ -258,7 +260,8 @@ func GetRankings() ([]models.Ranking, error) {
 	return rankings, nil
 }
 
-func GetRecommendedMoveis() gin.HandlerFunc {
+func GetRecommendedMovies(client *mongo.Client) gin.HandlerFunc {
+	movieCollection := database.OpenCollection("movies", client)
 	return func(c *gin.Context) {
 		userId, err := utils.GetUserIdFromContext(c)
 
@@ -267,7 +270,7 @@ func GetRecommendedMoveis() gin.HandlerFunc {
 			return
 		}
 
-		favoriteGenres, err := GetUsersFavoriteGenres(userId)
+		favoriteGenres, err := GetUsersFavoriteGenres(userId, client)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
@@ -318,31 +321,73 @@ func GetRecommendedMoveis() gin.HandlerFunc {
 	}
 }
 
-func GetUsersFavoriteGenres(userId string) ([]string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Second)
+func GetUsersFavoriteGenres(userId string, client *mongo.Client) ([]string, error) {
+	var ctx, cancel = context.WithTimeout(context.Background(), 100*time.Second)
 	defer cancel()
 
-	var user struct {
-		FavoriteGenres []models.Genre `bson:"favorite_genres"`
+	filter := bson.D{{Key: "user_id", Value: userId}}
+
+	projection := bson.M{
+		"favourite_genres.genre_name": 1,
+		"_id":                         0,
 	}
 
-	opts := options.FindOne().SetProjection(bson.M{
-		"favorite_genres": 1,
-		"_id":             0,
-	})
+	opts := options.FindOne().SetProjection(projection)
+	var result bson.M
 
-	err := userCollection.FindOne(ctx, bson.M{"user_id": userId}, opts).Decode(&user)
+	var userCollection *mongo.Collection = database.OpenCollection("users", client)
+	err := userCollection.FindOne(ctx, filter, opts).Decode(&result)
+
 	if err != nil {
-		if errors.Is(err, mongo.ErrNoDocuments) {
+		if err == mongo.ErrNoDocuments {
 			return []string{}, nil
 		}
-		return nil, err // don't swallow other errors
 	}
 
-	genreNames := make([]string, 0, len(user.FavoriteGenres))
-	for _, g := range user.FavoriteGenres {
-		genreNames = append(genreNames, g.GenreName)
+	favGenresArray, ok := result["favourite_genres"].(bson.A)
+
+	if !ok {
+		return []string{}, errors.New("unable to retrieve favourite genres for user")
+	}
+
+	var genreNames []string
+
+	for _, item := range favGenresArray {
+		if genreMap, ok := item.(bson.D); ok {
+			for _, elem := range genreMap {
+				if elem.Key == "genre_name" {
+					if name, ok := elem.Value.(string); ok {
+						genreNames = append(genreNames, name)
+					}
+				}
+			}
+		}
 	}
 
 	return genreNames, nil
+
+}
+
+func GetGenres(client *mongo.Client) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var ctx, cancel = context.WithTimeout(c, 100*time.Second)
+		defer cancel()
+
+		var genreCollection *mongo.Collection = database.OpenCollection("genres", client)
+
+		cursor, err := genreCollection.Find(ctx, bson.D{})
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Error fetching movie genres"})
+			return
+		}
+		defer cursor.Close(ctx)
+
+		var genres []models.Genre
+		if err := cursor.All(ctx, &genres); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, genres)
+
+	}
 }
