@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useScroll, useTransform, motion, useSpring } from "framer-motion";
+import styles from "./CinemaScrollCanvas.module.css";
 
 const FRAME_COUNT = 220;
 
@@ -53,7 +54,8 @@ export default function CinemaScrollCanvas() {
   useEffect(() => {
     if (!loaded || !canvasRef.current || images.length === 0) return;
 
-    const ctx = canvasRef.current.getContext("2d");
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
     const render = (prog: number) => {
@@ -63,29 +65,21 @@ export default function CinemaScrollCanvas() {
       );
       
       const img = images[frameIndex];
-      if (!img || !img.complete) return;
+      if (!img || !img.complete || !img.naturalWidth) return;
 
       const canvas = canvasRef.current;
       if (!canvas) return;
       
       const { width, height } = canvas;
       
-      const imgRatio = img.width / img.height;
-      const canvasRatio = width / height;
-      
-      let drawWidth, drawHeight, offsetX, offsetY;
-      
-      if (canvasRatio > imgRatio) {
-        drawWidth = width;
-        drawHeight = width / imgRatio;
-        offsetX = 0;
-        offsetY = (height - drawHeight) / 2;
-      } else {
-        drawWidth = height * imgRatio;
-        drawHeight = height;
-        offsetX = (width - drawWidth) / 2;
-        offsetY = 0;
-      }
+      // Portrait screens show the entire frame; landscape keeps the cinematic fill.
+      const scale = width <= height
+        ? Math.min(width / img.naturalWidth, height / img.naturalHeight)
+        : Math.max(width / img.naturalWidth, height / img.naturalHeight);
+      const drawWidth = img.naturalWidth * scale;
+      const drawHeight = img.naturalHeight * scale;
+      const offsetX = (width - drawWidth) / 2;
+      const offsetY = (height - drawHeight) / 2;
 
       ctx.clearRect(0, 0, width, height);
       ctx.fillStyle = "#0a0502";
@@ -96,18 +90,25 @@ export default function CinemaScrollCanvas() {
     const unsubscribe = smoothProgress.on("change", render);
     
     const handleResize = () => {
-      if (canvasRef.current) {
-        canvasRef.current.width = window.innerWidth;
-        canvasRef.current.height = window.innerHeight;
-        render(smoothProgress.get());
-      }
+      const bounds = canvas.getBoundingClientRect();
+      // Keep high-density screens sharp without an unbounded canvas allocation.
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      const width = Math.max(1, Math.round(bounds.width * pixelRatio));
+      const height = Math.max(1, Math.round(bounds.height * pixelRatio));
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      render(smoothProgress.get());
     };
-    
+
+    // Includes layout changes and mobile browser chrome expanding/collapsing.
+    const resizeObserver = new ResizeObserver(handleResize);
+    resizeObserver.observe(canvas);
     window.addEventListener("resize", handleResize);
     handleResize();
     
     return () => {
       unsubscribe();
+      resizeObserver.disconnect();
       window.removeEventListener("resize", handleResize);
     };
   }, [loaded, images, smoothProgress]);
@@ -134,12 +135,12 @@ export default function CinemaScrollCanvas() {
   return (
     <>
       {!loaded && (
-        <div className="fixed inset-0 flex flex-col items-center justify-center w-full h-screen bg-[#0a0502] text-[#e8d5a5] z-50">
+        <div className="fixed inset-0 flex flex-col items-center justify-center w-full px-4 text-center bg-background text-[#e8d5a5] z-50">
           <div className="relative flex items-center justify-center w-24 h-24 mb-8">
             <div className="absolute inset-0 border-t-2 border-r-2 border-[#e8d5a5] rounded-full animate-spin"></div>
             <div className="absolute inset-2 border-b-2 border-l-2 border-[#e8d5a5]/50 rounded-full animate-spin" style={{ animationDirection: 'reverse', animationDuration: '1.5s' }}></div>
           </div>
-          <div className="w-64 h-1 bg-[#2a1b12] rounded-full overflow-hidden">
+          <div className="w-64 max-w-full h-1 bg-[#2a1b12] rounded-full overflow-hidden">
             <div 
               className="h-full bg-[#e8d5a5] transition-all duration-300 ease-out rounded-full"
               style={{ width: `${progress * 100}%` }}
@@ -149,18 +150,18 @@ export default function CinemaScrollCanvas() {
         </div>
       )}
 
-      <div ref={containerRef} className="relative w-full bg-[#0a0502]" style={{ height: "500vh" }}>
-        <div className="sticky top-0 w-full h-screen overflow-hidden">
+      <div ref={containerRef} className={`${styles.sequence} relative w-full bg-background`}>
+        <div className={`${styles.stage} sticky top-0 w-full overflow-hidden`}>
           {/* Canvas for the Image Sequence */}
-          <canvas ref={canvasRef} className="absolute inset-0 w-full h-full object-cover pointer-events-none" />
+          <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 w-full h-full pointer-events-none" />
           
           {/* Scroll Indicator */}
           <motion.div 
             style={{ opacity: indicatorOpacity }}
-            className="absolute bottom-12 left-1/2 -translate-x-1/2 flex flex-col items-center justify-center text-[#e8d5a5] z-10"
+            className={`${styles.indicator} absolute left-1/2 -translate-x-1/2 flex flex-col items-center justify-center text-[#e8d5a5] z-10`}
           >
-            <span className="text-xs font-sans uppercase tracking-[0.3em] mb-4">Scroll to Explore</span>
-            <div className="w-[1px] h-12 bg-gradient-to-b from-[#e8d5a5] to-transparent"></div>
+            <span className="whitespace-nowrap text-xs font-sans uppercase tracking-[0.3em] mb-4">Scroll to Explore</span>
+            <div className="w-px h-12 bg-linear-to-b from-[#e8d5a5] to-transparent"></div>
           </motion.div>
 
           {/* Text Overlays */}
@@ -168,10 +169,10 @@ export default function CinemaScrollCanvas() {
           {/* Beat A: The Grand Lobby */}
           <motion.div
             style={{ opacity: opacityA, y: yA }}
-            className="absolute inset-0 flex flex-col items-center justify-center text-center z-10 p-8 pointer-events-none"
+            className={`${styles.overlay} absolute inset-0 flex flex-col items-center justify-center text-center z-10 pointer-events-none`}
           >
-            <h1 className="font-serif text-6xl md:text-8xl text-[#e8d5a5] mb-6 drop-shadow-2xl">PixelPlay</h1>
-            <p className="font-sans text-xl md:text-2xl text-[#d1bfae] max-w-2xl font-light tracking-wide drop-shadow-lg">
+            <h1 className={`${styles.title} font-serif text-[#e8d5a5] drop-shadow-2xl`}>PixelPlay</h1>
+            <p className={`${styles.description} font-sans text-foreground max-w-2xl font-light tracking-wide drop-shadow-lg`}>
               Your personal cinema, powered by AI recommendations.
             </p>
           </motion.div>
@@ -179,12 +180,12 @@ export default function CinemaScrollCanvas() {
           {/* Beat B: The Hallway of Posters */}
           <motion.div
             style={{ opacity: opacityB, y: yB }}
-            className="absolute inset-0 flex flex-col items-start justify-center z-10 p-12 md:p-24 pointer-events-none"
+            className={`${styles.overlay} absolute inset-0 flex flex-col items-start justify-center z-10 pointer-events-none`}
           >
-            <h2 className="font-serif text-5xl md:text-7xl text-[#e8d5a5] mb-6 max-w-3xl drop-shadow-2xl leading-tight">
+            <h2 className={`${styles.subtitle} font-serif text-[#e8d5a5] max-w-3xl drop-shadow-2xl`}>
               EVERY GENRE<br />LIVES HERE
             </h2>
-            <p className="font-sans text-lg md:text-xl text-[#d1bfae] max-w-xl font-light tracking-wide drop-shadow-lg">
+            <p className={`${styles.description} font-sans text-foreground max-w-xl font-light tracking-wide drop-shadow-lg`}>
               From Adventure Epics to Noir Mysteries, carved into history.
             </p>
           </motion.div>
@@ -192,12 +193,12 @@ export default function CinemaScrollCanvas() {
           {/* Beat C: The Gilded Concession & Doors */}
           <motion.div
             style={{ opacity: opacityC, y: yC }}
-            className="absolute inset-0 flex flex-col items-end justify-center text-right z-10 p-12 md:p-24 pointer-events-none"
+            className={`${styles.overlay} absolute inset-0 flex flex-col items-end justify-center text-right z-10 pointer-events-none`}
           >
-            <h2 className="font-serif text-5xl md:text-7xl text-[#e8d5a5] mb-6 max-w-3xl drop-shadow-2xl leading-tight">
+            <h2 className={`${styles.subtitle} font-serif text-[#e8d5a5] max-w-3xl drop-shadow-2xl`}>
               THE GRAND<br />EXPERIENCE
             </h2>
-            <p className="font-sans text-lg md:text-xl text-[#d1bfae] max-w-xl font-light tracking-wide drop-shadow-lg">
+            <p className={`${styles.description} font-sans text-foreground max-w-xl font-light tracking-wide drop-shadow-lg`}>
               Savor the moments before the curtain rises.
             </p>
           </motion.div>
@@ -205,15 +206,15 @@ export default function CinemaScrollCanvas() {
           {/* Beat D: The Projection Booth */}
           <motion.div
             style={{ opacity: opacityD, y: yD }}
-            className="absolute inset-0 flex flex-col items-center justify-center text-center z-10 p-8 pointer-events-auto"
+            className={`${styles.overlay} absolute inset-0 flex flex-col items-center justify-center text-center z-10 pointer-events-auto`}
           >
-            <h2 className="font-serif text-6xl md:text-8xl text-[#e8d5a5] mb-6 drop-shadow-2xl">
+            <h2 className={`${styles.title} font-serif text-[#e8d5a5] drop-shadow-2xl`}>
               THE MAGIC AWAITS
             </h2>
-            <p className="font-sans text-xl md:text-2xl text-[#d1bfae] max-w-2xl font-light tracking-wide drop-shadow-lg mb-12">
+            <p className={`${styles.description} font-sans text-foreground max-w-2xl font-light tracking-wide drop-shadow-lg`}>
               Step into the light.
             </p>
-            <button className="px-8 py-4 border border-[#e8d5a5]/50 text-[#e8d5a5] font-sans tracking-[0.2em] uppercase text-sm hover:bg-[#e8d5a5] hover:text-[#0a0502] transition-colors duration-500 backdrop-blur-sm cursor-pointer">
+            <button className={`${styles.button} min-h-11 max-w-full px-6 py-3 sm:px-8 sm:py-4 border border-[#e8d5a5]/50 text-[#e8d5a5] font-sans tracking-[0.2em] uppercase text-sm hover:bg-[#e8d5a5] hover:text-background transition-colors duration-500 backdrop-blur-sm cursor-pointer`}>
               Book Tickets
             </button>
           </motion.div>
