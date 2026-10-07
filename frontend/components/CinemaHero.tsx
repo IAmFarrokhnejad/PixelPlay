@@ -1,4 +1,6 @@
 import Image from "next/image";
+import Link from "next/link";
+import { useAuth } from "./AuthProvider";
 import styles from "./CinemaHero.module.css";
 
 type CinemaHeroProps = { imageSrc?: string; imageAlt?: string };
@@ -13,12 +15,13 @@ function FeatureIcon({ sparkle = false }: { sparkle?: boolean }) {
 
 /** Add a transparent PNG to public/images and pass its /images/... path as imageSrc. */
 export default function CinemaHero({ imageSrc, imageAlt = "PixelPlay cinematic artwork" }: CinemaHeroProps) {
+  const { user } = useAuth();
   return (
     <section className={styles.hero} aria-labelledby="cinema-hero-title">
       <header className={styles.header}>
         <span className={styles.brand}><span className={styles.brandMark} aria-hidden="true">▶</span>PixelPlay<span className={styles.brandDot}>.</span></span>
         <span className={styles.headerNote}>A world of stories. A cinema of your own.</span>
-        <span className={styles.edition}>THE GRAND EXPERIENCE</span>
+        <Link className={styles.accountLink} href={user ? "/movies" : "/login"}>{user ? "My cinema ↗" : "Log in / Register ↗"}</Link>
       </header>
 
       <div className={styles.composition}>
@@ -26,8 +29,8 @@ export default function CinemaHero({ imageSrc, imageAlt = "PixelPlay cinematic a
           <p className={styles.eyebrow}><span />WELCOME TO YOUR NEXT FAVORITE</p>
           <h1 id="cinema-hero-title" className={styles.headline}>Your personal<br /><em>cinema,</em><br />powered by AI<br />recommendations.</h1>
           <div className={styles.actions}>
-            <button type="button" className={styles.primary}>Sign Up Free <span aria-hidden="true">↗</span></button>
-            <button type="button" className={styles.secondary}>View Documentation</button>
+            <Link href={user ? "/movies" : "/register"} className={styles.primary}>{user ? "Explore Movies" : "Sign Up Free"} <span aria-hidden="true">↗</span></Link>
+            <a href="https://github.com/IAmFarrokhnejad/PixelPlay" className={styles.secondary}>View Documentation</a>
           </div>
         </div>
 

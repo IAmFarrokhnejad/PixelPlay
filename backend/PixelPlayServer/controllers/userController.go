@@ -34,6 +34,7 @@ func RegisterUser(client *mongo.Client) gin.HandlerFunc {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid input data"})
 			return
 		}
+		user.Role = "USER"
 		validate := validator.New()
 
 		if err := validate.Struct(user); err != nil {
@@ -217,14 +218,14 @@ func RefreshTokenHandler(client *mongo.Client) gin.HandlerFunc {
 		refreshToken, err := c.Cookie("refresh_token")
 
 		if err != nil {
-			fmt.Println("error", err.Error())
+			fmt.Println("Unable to validate refresh token")
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Unable to retrieve refresh token from cookie"})
 			return
 		}
 
 		claim, err := utils.ValidateRefreshToken(refreshToken)
 		if err != nil || claim == nil {
-			fmt.Println("error", err.Error())
+			fmt.Println("Unable to validate refresh token")
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid or expired refresh token"})
 			return
 		}
@@ -234,12 +235,16 @@ func RefreshTokenHandler(client *mongo.Client) gin.HandlerFunc {
 		var user models.User
 		err = userCollection.FindOne(ctx, bson.D{{Key: "user_id", Value: claim.UserID}}).Decode(&user)
 
-		if err != nil {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "User not found"})
+		if err != nil || user.RefreshToken != refreshToken {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Session expired"})
 			return
 		}
 
-		newToken, newRefreshToken, _ := utils.GenerateAllTokens(user.Email, user.FirstName, user.LastName, user.Role, user.UserID)
+		newToken, newRefreshToken, err := utils.GenerateAllTokens(user.Email, user.FirstName, user.LastName, user.Role, user.UserID)
+		if err != nil {
+			c.JSON(500, gin.H{"error": "Could not refresh session"})
+			return
+		}
 		err = utils.UpdateAllTokens(user.UserID, newToken, newRefreshToken, client)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Error updating tokens"})

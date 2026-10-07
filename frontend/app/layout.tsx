@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { AuthProvider } from "@/components/AuthProvider";
 
 export const metadata: Metadata = {
   title: "PixelPlay | Premium Cinematic Experience",
@@ -19,7 +20,7 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet" />
       </head>
       <body className="font-sans min-h-screen selection:bg-[#e8d5a5]/30 selection:text-[#e8d5a5]">
-        {children}
+        <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
   );

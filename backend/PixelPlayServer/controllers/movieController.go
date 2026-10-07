@@ -79,6 +79,10 @@ func GetMovie(client *mongo.Client) gin.HandlerFunc {
 func AddMovie(client *mongo.Client) gin.HandlerFunc {
 	movieCollection := database.OpenCollection("movies", client)
 	return func(c *gin.Context) {
+		if c.GetString("role") != "ADMIN" {
+			c.JSON(403, gin.H{"error": "Administrator access required"})
+			return
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 100*time.Second)
 		defer cancel()
 
@@ -328,6 +332,7 @@ func GetUsersFavoriteGenres(userId string, client *mongo.Client) ([]string, erro
 	filter := bson.D{{Key: "user_id", Value: userId}}
 
 	projection := bson.M{
+		"favorite_genres.genre_name":  1,
 		"favourite_genres.genre_name": 1,
 		"_id":                         0,
 	}
@@ -342,12 +347,16 @@ func GetUsersFavoriteGenres(userId string, client *mongo.Client) ([]string, erro
 		if err == mongo.ErrNoDocuments {
 			return []string{}, nil
 		}
+		return nil, err
 	}
 
-	favGenresArray, ok := result["favourite_genres"].(bson.A)
+	favGenresArray, ok := result["favorite_genres"].(bson.A)
+	if !ok {
+		favGenresArray, ok = result["favourite_genres"].(bson.A)
+	}
 
 	if !ok {
-		return []string{}, errors.New("unable to retrieve favourite genres for user")
+		return []string{}, nil
 	}
 
 	var genreNames []string

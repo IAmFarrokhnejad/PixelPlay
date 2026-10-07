@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -89,41 +90,25 @@ func UpdateAllTokens(userId, token, refreshToken string, client *mongo.Client) (
 }
 
 func GetAccessToken(c *gin.Context) (string, error) {
-	authHeader := c.Request.Header.Get("Authorization")
-	if authHeader == "" {
-		return "", errors.New("Authorization header required...")
+	header := c.GetHeader("Authorization")
+	if header == "" {
+		return c.Cookie("access_token")
 	}
-
-	tokenString := authHeader[len("Bearer "):]
-
-	if tokenString == "" {
-		return "", errors.New("Bearer token required...")
+	parts := strings.Fields(header)
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+		return "", errors.New("Invalid authorization header")
 	}
-	return tokenString, nil
+	return parts[1], nil
 }
 
 func ValidateToken(tokenString string) (*SignedDetails, error) {
 	claims := &SignedDetails{}
-
-	token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (interface{}, error) {
-		return []byte(SECRET_KEY), nil
-	})
+	_, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (interface{}, error) { return []byte(SECRET_KEY), nil }, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
 	if err != nil {
 		return nil, err
 	}
-
-	if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-		return nil, err
-	}
-
-	if claims.ExpiresAt.Time.Before(time.Now()) {
-		return nil, errors.New("Token has expired...")
-	}
-
 	return claims, nil
-
 }
-
 func ValidateRefreshToken(tokenString string) (*SignedDetails, error) {
 	claims := &SignedDetails{}
 	_, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (interface{}, error) {
@@ -136,7 +121,7 @@ func ValidateRefreshToken(tokenString string) (*SignedDetails, error) {
 }
 
 func GetUserIdFromContext(c *gin.Context) (string, error) {
-	userId, exists := c.Get("userId")
+	userId, exists := c.Get("user_id")
 
 	if !exists {
 		return "", errors.New("userId does not exists in this context")

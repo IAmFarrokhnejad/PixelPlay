@@ -31,13 +31,13 @@
 .headline { margin: 0; font-family: var(--font-serif); font-size: clamp(2.5rem, 3.75vw, 5rem); font-weight: 400; line-height: 1.12; letter-spacing: -.045em; text-shadow: 0 2px 24px #0a0502, 0 1px 4px #0a0502; }
 .headline em { color: #fff1d4; font-weight: 400; }
 .actions { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 2rem; pointer-events: auto; }
-.actions button { min-height: 46px; padding: .8rem 1.15rem; border-radius: 999px; font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color .2s, color .2s; }
+.actions a { min-height: 46px; padding: .8rem 1.15rem; border-radius: 999px; font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color .2s, color .2s; }
 .primary { background: var(--gold); color: #21170c; border: 1px solid var(--gold); }
 .primary span { margin-left: 12px; }
 .primary:hover { background: #fff1d4; }
 .secondary { border: 1px solid #e8d5a580; color: #fff1d4; background: #0a0502b3; }
 .secondary:hover { background: #352719; }
-.actions button:focus-visible { outline: 2px solid #fff1d4; outline-offset: 5px; }
+.actions a:focus-visible { outline: 2px solid #fff1d4; outline-offset: 5px; }
 
 .artwork { position: relative; min-height: 470px; align-self: stretch; margin-top: 2rem; }
 .image { object-fit: contain; object-position: center bottom; }
@@ -75,7 +75,7 @@
   .eyebrow { font-size: 8px; margin-bottom: 1.2rem; }
   .headline { font-size: clamp(2.2rem, 9vw, 3.5rem); }
   .actions { margin-top: 1.5rem; }
-  .actions button { padding-inline: 1rem; }
+  .actions a { padding-inline: 1rem; }
   .artwork { min-height: 260px; height: 65vw; max-height: 390px; margin: 1.5rem 1rem; }
   .details { display: block; padding: 0 0 1.75rem; }
   .features { gap: 1.25rem; }
@@ -86,5 +86,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .actions button { transition: none; }
+  .actions a { transition: none; }
 }
+
+.accountLink { pointer-events: auto; border: 1px solid #e8d5a580; border-radius: 999px; padding: .75rem 1rem; font-size: 12px; color: #fff1d4; background: #0a0502b3; text-decoration: none; }
+.actions a { display: inline-flex; align-items: center; text-decoration: none; }
+.accountLink:focus-visible { outline: 2px solid #fff1d4; outline-offset: 4px; }

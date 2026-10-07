@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/iamfarrokhnejad/PixelPlay/backend/PixelPlayServer/database"
 	"github.com/iamfarrokhnejad/PixelPlay/backend/PixelPlayServer/routes"
+	"github.com/iamfarrokhnejad/PixelPlay/backend/PixelPlayServer/utils"
 	"github.com/joho/godotenv"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
@@ -31,6 +32,11 @@ func main() {
 	}
 
 	allowedOrigins := os.Getenv("ALLOWED_ORIGINS")
+	utils.SECRET_KEY = os.Getenv("SECRET_KEY")
+	utils.SECRET_REFRESH_KEY = os.Getenv("SECRET_REFRESH_KEY")
+	if utils.SECRET_KEY == "" || utils.SECRET_REFRESH_KEY == "" {
+		log.Fatal("SECRET_KEY and SECRET_REFRESH_KEY must be configured")
+	}
 
 	var origins []string
 	if allowedOrigins != "" {
@@ -45,6 +51,11 @@ func main() {
 	}
 
 	config := cors.Config{}
+	frontendOrigin := os.Getenv("FRONTEND_ORIGIN")
+	if frontendOrigin == "" {
+		frontendOrigin = "http://localhost:3000"
+	}
+	origins = append(origins, frontendOrigin)
 	config.AllowOrigins = origins
 	config.AllowMethods = []string{"GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"}
 	//config.AllowHeaders = []string{"Origin", "Content-Type", "Accept", "Authorization"}
@@ -54,6 +65,16 @@ func main() {
 	config.MaxAge = 12 * time.Hour
 
 	router.Use(cors.New(config))
+	// Mutations accept JSON only, preventing cross-site HTML form submissions.
+	router.Use(func(c *gin.Context) {
+		if c.Request.Method == "POST" || c.Request.Method == "PATCH" || c.Request.Method == "DELETE" {
+			if c.ContentType() != "application/json" {
+				c.AbortWithStatusJSON(415, gin.H{"error": "Content-Type must be application/json"})
+				return
+			}
+		}
+		c.Next()
+	})
 	router.Use(gin.Logger())
 
 	var client *mongo.Client = database.Connect()
