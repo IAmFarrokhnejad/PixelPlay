@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { useScroll, useTransform, motion, useSpring } from "framer-motion";
+import { useScroll, useSpring } from "framer-motion";
 import styles from "./CinemaScrollCanvas.module.css";
+import CinemaHero from "./CinemaHero";
 
 const FRAME_COUNT = 220;
 
@@ -113,25 +114,6 @@ export default function CinemaScrollCanvas() {
     };
   }, [loaded, images, smoothProgress]);
 
-  // Transitions for Beat A — 0–15%
-  const opacityA = useTransform(smoothProgress, [0, 0.05, 0.1, 0.15], [0, 1, 1, 0]);
-  const yA = useTransform(smoothProgress, [0, 0.05, 0.1, 0.15], [20, 0, 0, -20]);
-
-  // Transitions for Beat B — 25–40%
-  const opacityB = useTransform(smoothProgress, [0.25, 0.3, 0.35, 0.4], [0, 1, 1, 0]);
-  const yB = useTransform(smoothProgress, [0.25, 0.3, 0.35, 0.4], [20, 0, 0, -20]);
-
-  // Transitions for Beat C — 50–65%
-  const opacityC = useTransform(smoothProgress, [0.5, 0.55, 0.6, 0.65], [0, 1, 1, 0]);
-  const yC = useTransform(smoothProgress, [0.5, 0.55, 0.6, 0.65], [20, 0, 0, -20]);
-
-  // Transitions for Beat D — 75–95%
-  const opacityD = useTransform(smoothProgress, [0.75, 0.8, 0.9, 0.95], [0, 1, 1, 0]);
-  const yD = useTransform(smoothProgress, [0.75, 0.8, 0.9, 0.95], [20, 0, 0, -20]);
-
-  // Indicator fading out
-  const indicatorOpacity = useTransform(smoothProgress, [0, 0.1], [1, 0]);
-
   return (
     <>
       {!loaded && (
@@ -154,72 +136,9 @@ export default function CinemaScrollCanvas() {
         <div className={`${styles.stage} sticky top-0 w-full overflow-hidden`}>
           {/* Canvas for the Image Sequence */}
           <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 w-full h-full pointer-events-none" />
-          
-          {/* Scroll Indicator */}
-          <motion.div 
-            style={{ opacity: indicatorOpacity }}
-            className={`${styles.indicator} absolute left-1/2 -translate-x-1/2 flex flex-col items-center justify-center text-[#e8d5a5] z-10`}
-          >
-            <span className="whitespace-nowrap text-xs font-sans uppercase tracking-[0.3em] mb-4">Scroll to Explore</span>
-            <div className="w-px h-12 bg-linear-to-b from-[#e8d5a5] to-transparent"></div>
-          </motion.div>
-
-          {/* Text Overlays */}
-          
-          {/* Beat A: The Grand Lobby */}
-          <motion.div
-            style={{ opacity: opacityA, y: yA }}
-            className={`${styles.overlay} absolute inset-0 flex flex-col items-center justify-center text-center z-10 pointer-events-none`}
-          >
-            <h1 className={`${styles.title} font-serif text-[#e8d5a5] drop-shadow-2xl`}>PixelPlay</h1>
-            <p className={`${styles.description} font-sans text-foreground max-w-2xl font-light tracking-wide drop-shadow-lg`}>
-              Your personal cinema, powered by AI recommendations.
-            </p>
-          </motion.div>
-
-          {/* Beat B: The Hallway of Posters */}
-          <motion.div
-            style={{ opacity: opacityB, y: yB }}
-            className={`${styles.overlay} absolute inset-0 flex flex-col items-start justify-center z-10 pointer-events-none`}
-          >
-            <h2 className={`${styles.subtitle} font-serif text-[#e8d5a5] max-w-3xl drop-shadow-2xl`}>
-              EVERY GENRE<br />LIVES HERE
-            </h2>
-            <p className={`${styles.description} font-sans text-foreground max-w-xl font-light tracking-wide drop-shadow-lg`}>
-              From Adventure Epics to Noir Mysteries, carved into history.
-            </p>
-          </motion.div>
-
-          {/* Beat C: The Gilded Concession & Doors */}
-          <motion.div
-            style={{ opacity: opacityC, y: yC }}
-            className={`${styles.overlay} absolute inset-0 flex flex-col items-end justify-center text-right z-10 pointer-events-none`}
-          >
-            <h2 className={`${styles.subtitle} font-serif text-[#e8d5a5] max-w-3xl drop-shadow-2xl`}>
-              THE GRAND<br />EXPERIENCE
-            </h2>
-            <p className={`${styles.description} font-sans text-foreground max-w-xl font-light tracking-wide drop-shadow-lg`}>
-              Savor the moments before the curtain rises.
-            </p>
-          </motion.div>
-
-          {/* Beat D: The Projection Booth */}
-          <motion.div
-            style={{ opacity: opacityD, y: yD }}
-            className={`${styles.overlay} absolute inset-0 flex flex-col items-center justify-center text-center z-10 pointer-events-auto`}
-          >
-            <h2 className={`${styles.title} font-serif text-[#e8d5a5] drop-shadow-2xl`}>
-              THE MAGIC AWAITS
-            </h2>
-            <p className={`${styles.description} font-sans text-foreground max-w-2xl font-light tracking-wide drop-shadow-lg`}>
-              Step into the light.
-            </p>
-            <button className={`${styles.button} min-h-11 max-w-full px-6 py-3 sm:px-8 sm:py-4 border border-[#e8d5a5]/50 text-[#e8d5a5] font-sans tracking-[0.2em] uppercase text-sm hover:bg-[#e8d5a5] hover:text-background transition-colors duration-500 backdrop-blur-sm cursor-pointer`}>
-              Book Tickets
-            </button>
-          </motion.div>
-
         </div>
+        {/* Foreground only: the existing canvas and scroll sequence stay unchanged. */}
+        <CinemaHero />
       </div>
     </>
   );
